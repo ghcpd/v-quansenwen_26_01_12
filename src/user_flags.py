@@ -16,11 +16,12 @@ class FlagManager:
         Updates a feature flag.
         """
         # Simulate some latency in the persistence layer (e.g., database write)
-        # Latency varies between 1ms and 50ms
-        write_latency = random.uniform(0.001, 0.05)
-        time.sleep(write_latency)
+        # Fixed latency for deterministic behavior
+        time.sleep(0.01)
         
         self._flags[name] = value
+        # Update cache immediately to ensure consistency
+        self._cache[name] = (value, time.time())
 
 
     def get_flag(self, name):
