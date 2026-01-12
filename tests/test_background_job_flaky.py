@@ -10,6 +10,6 @@ def test_async_processing_completion():
     processor.process_data("test_item")
     
     # Wait for the job to finish
-    time.sleep(0.1)
+    processor.completed.wait(timeout=1.0)
     
     assert processor.result == "Processed: test_item"

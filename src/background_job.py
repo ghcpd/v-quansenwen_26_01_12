@@ -9,6 +9,7 @@ class DataProcessor:
     def __init__(self):
         self.result = None
         self._processing = False
+        self.completed = threading.Event()
 
     def process_data(self, data):
         """
@@ -28,3 +29,4 @@ class DataProcessor:
         
         self.result = f"Processed: {data}"
         self._processing = False
+        self.completed.set()
