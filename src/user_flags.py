@@ -14,6 +14,10 @@ class FlagManager:
     def set_flag(self, name, value):
         """
         Updates a feature flag.
+
+        After updating the source of truth, we invalidate any cached entry for
+        this flag so subsequent reads reflect the new value immediately. This
+        avoids race conditions in tests that set then read a flag.
         """
         # Simulate some latency in the persistence layer (e.g., database write)
         # Latency varies between 1ms and 50ms
@@ -21,7 +25,8 @@ class FlagManager:
         time.sleep(write_latency)
         
         self._flags[name] = value
-
+        # Invalidate stale cache for this flag to ensure immediate consistency
+        self._cache.pop(name, None)
 
     def get_flag(self, name):
         """

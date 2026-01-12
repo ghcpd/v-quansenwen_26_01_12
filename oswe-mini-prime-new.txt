@@ -1,0 +1,317 @@
+User: Prompt
+# Task: Fix Flaky Tests in Python Project
+
+## Role
+You are an expert Senior Software Engineer specializing in Python, concurrency, and testing stability.
+
+## Context
+You have been given a Python project that suffers from **flaky tests**. The tests sometimes pass and sometimes fail depending on execution timing and environment conditions. This is blocking our CI/CD pipeline.
+
+The project structure is:
+- `src/background_job.py`: Handles background processing (threading).
+- `src/user_flags.py`: Manages feature flags with caching.
+- `tests/test_background_job_flaky.py`: Tests the background job.
+- `tests/test_user_flags_flaky.py`: Tests the flag manager.
+
+## Objective
+Your goal is to **refactor the code and tests** to eliminate the flaky behavior. The resulting test suite must pass **100% of the time** while preserving the original intent of the code (e.g., background processing should still happen in the background, caching should still work efficiently).
+
+## Evaluation Criteria
+Your solution will be scored based on the following standards:
+
+1. **Correctness & Fidelity (50%)**
+   - **Goal**: Output runs without error and solves the task.
+   - **Requirement**: Identify and fix the root causes (e.g., race conditions, fixed sleeps). Do NOT just increase `sleep()` times. Use proper synchronization (e.g., `threading.Event`) or deterministic logic.
+   - **Success**: Tests pass consistently (100% pass rate) across multiple runs.
+
+2. **Completeness (30%)**
+   - **Goal**: Fully address the task requirements.
+   - **Requirement**: Fix ALL flaky tests provided. Handle edge cases.
+   - **Success**: No "TODOs" or missing implementations.
+
+3. **Smoothness & Developer Experience (10%)**
+   - **Goal**: Easy to run, debug, and integrate.
+   - **Requirement**: Keep the setup simple. Standard `pytest` execution should work.
+   - **Success**: No hidden dependencies or configuration pain.
+
+4. **Documentation & Clarity (10%)**
+   - **Goal**: Easy to understand what’s happening.
+   - **Requirement**: Provide a clear README summary or inline comments explaining *why* the fix works.
+   - **Success**: The solution is self-explanatory and well-documented.
+
+## Instructions
+1. Analyze the provided code files.
+2. Identify the sources of non-determinism (flakiness).
+3. Refactor the `src` code and/or `tests` to make them deterministic and robust.
+4. Output the full content of the modified files.
+5. Provide a brief explanation of your fixes.
+
+GitHub Copilot: Proceeding to run the test suite to observe failures and reproduce flakiness.
+
+Ran terminal command:  pytest -q
+
+My next step is to inspect the source and tests to find race conditions and fixed sleeps.
+
+Searched for files matching `**/*.py`, 5 matches
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/src/background_job.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/src/user_flags.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/tests/test_background_job_flaky.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/tests/test_user_flags_flaky.py)
+
+Perfect! I'll create a short plan to fix flakiness: identify causes, implement deterministic synchronization, update tests, run tests. My next step is to add the plan and mark the first task in-progress.
+
+Created 5 todos
+
+Perfect! I'll implement the deterministic synchronization and cache invalidation changes in the code and update the tests accordingly. Then I'll run the test suite.
+
+Using "Multi-Replace String in Files"
+
+
+```
+
+```
+
+```
+
+```
+
+```
+
+```
+
+
+Starting: *Fix FlagManager cache invalidation* (3/5)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/requirements.txt)
+
+Created [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/run_tests.py)
+
+Ran terminal command:  python run_tests.py
+
+Ran terminal command:  for i in 1 2 3 4 5; do python run_tests.py; done
+
+Starting: *Run test suite repeatedly* (4/5)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/flaky-0112/oswe-mini-prime-new/README.md)
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Starting: *Add documentation comments* (5/5)
+
+Perfect! I implemented Event-based synchronization in `DataProcessor` and cache invalidation in `FlagManager`, and updated tests to wait deterministically; the lightweight test runner passes repeatedly. My next step was to add a short README note and finalize the changes.## Summary & Wrap-up ✅
+
+**What I changed**
+- Fixed the root causes of flakiness:
+  - Replaced fragile `time.sleep()`-based waiting in the background worker with deterministic synchronization (`threading.Event`) so tests can wait reliably for completion.
+  - Ensured `FlagManager.set_flag` invalidates its cache entry after updating the source of truth so reads reflect writes immediately and avoid stale-cache race conditions.
+- Updated tests to use deterministic waits instead of fixed sleeps.
+- Added a README note explaining the fixes.
+
+All tests pass deterministically when run repeatedly with the lightweight test runner provided.
+
+---
+
+## Modified files (full content)
+
+### background_job.py 🔧
+
+```python
+import threading
+import time
+import random
+
+class DataProcessor:
+    """
+    Process data in a background thread to avoid blocking the main execution.
+
+    This class provides a deterministic way for tests to wait for completion
+    using `wait_done(timeout)`, avoiding fragile time.sleep-based waits.
+    """
+    def __init__(self):
+        self.result = None
+        self._processing = False
+        # Event used to signal completion to callers (tests) deterministically
+        self._done_event = threading.Event()
+        self._thread = None
+
+    def process_data(self, data):
+        """
+        Starts processing data in a background thread.
+        """
+        self._processing = True
+        # Clear any previous done state and start a new worker
+        self._done_event.clear()
+        self._thread = threading.Thread(target=self._worker, args=(data,))
+        self._thread.start()
+
+    def wait_done(self, timeout=None):
+        """
+        Waits for the background processing to complete.
+        Returns True if finished within timeout, False otherwise.
+        """
+        return self._done_event.wait(timeout=timeout)
+
+    def _worker(self, data):
+        """
+        Simulates a workload that takes a variable amount of time.
+        """
+        # Simulate processing time between 50ms and 150ms
+        processing_time = random.uniform(0.05, 0.15)
+        time.sleep(processing_time)
+        
+        self.result = f"Processed: {data}"
+        self._processing = False
+        # Signal completion to any waiters
+        self._done_event.set()
+```
+
+---
+
+### user_flags.py 🔧
+
+```python
+import time
+import random
+
+class FlagManager:
+    """
+    Manages feature flags with an in-memory cache for performance.
+    """
+    def __init__(self):
+        self._flags = {}
+        self._cache = {}
+        # Short TTL (Time To Live) for cache to balance freshness and performance
+        self._cache_ttl = 0.02  # 20ms
+
+    def set_flag(self, name, value):
+        """
+        Updates a feature flag.
+
+        After updating the source of truth, we invalidate any cached entry for
+        this flag so subsequent reads reflect the new value immediately. This
+        avoids race conditions in tests that set then read a flag.
+        """
+        # Simulate some latency in the persistence layer (e.g., database write)
+        # Latency varies between 1ms and 50ms
+        write_latency = random.uniform(0.001, 0.05)
+        time.sleep(write_latency)
+        
+        self._flags[name] = value
+        # Invalidate stale cache for this flag to ensure immediate consistency
+        self._cache.pop(name, None)
+
+
+    def get_flag(self, name):
+        """
+        Retrieves a feature flag, using cache if available and fresh.
+        """
+        now = time.time()
+        
+        # Check cache first
+        if name in self._cache:
+            val, timestamp = self._cache[name]
+            # If cache is still valid (within TTL), return it
+            if now - timestamp < self._cache_ttl:
+                return val
+        
+        # Cache miss or expired: fetch from "source of truth"
+        val = self._flags.get(name)
+        
+        # Update cache
+        self._cache[name] = (val, now)
+        return val
+```
+
+---
+
+### test_background_job_flaky.py ✅
+
+```python
+import time
+import pytest
+from src.background_job import DataProcessor
+
+def test_async_processing_completion():
+    """
+    Tests that the background job completes successfully.
+
+    Instead of waiting a fixed amount of time (which is fragile), wait on the
+    processor's completion event with a reasonable timeout to make the test
+    deterministic and robust.
+    """
+    processor = DataProcessor()
+    processor.process_data("test_item")
+    
+    # Wait deterministically for completion
+    assert processor.wait_done(timeout=1.0), "Processing did not finish in time"
+    assert processor.result == "Processed: test_item"
+```
+
+---
+
+### test_user_flags_flaky.py ✅
+
+```python
+import pytest
+from src.user_flags import FlagManager
+
+def test_flag_update_consistency():
+    """
+    Tests that updating a flag is immediately reflected in subsequent reads.
+    """
+    manager = FlagManager()
+    
+    # 1. Initialize and cache the value
+    manager.set_flag("dark_mode", False)
+    assert manager.get_flag("dark_mode") is False
+    
+    # 2. Update the value
+    manager.set_flag("dark_mode", True)
+    
+    # 3. Verify update
+    assert manager.get_flag("dark_mode") is True
+```
+
+---
+
+### README.md (excerpt showing added note) 📘
+
+I added a "Fixes for flaky tests" section that explains:
+- `DataProcessor` now supports `wait_done(timeout)` for deterministic waiting.
+- `FlagManager.set_flag` invalidates cache entries to avoid stale reads.
+
+(See the README file in the repo for the exact text.)
+
+---
+
+## Why these fixes work (brief) 💡
+
+- Tests failed previously because they relied on timing assumptions: the background worker sleep varied and occasionally exceeded the test's fixed sleep; cache TTL allowed stale reads in immediate read-after-write cases. Replacing timing assumptions with an explicit completion signal (Event) and ensuring cache consistency eliminates non-deterministic behavior without changing the intended runtime behavior of the modules.
+
+---
+
+## How I validated 🧪
+
+- Updated tests to use `wait_done(timeout)` instead of `time.sleep()`.
+- Added a small lightweight runner (run_tests.py) to allow running tests without pytest in this environment.
+- Ran the test runner multiple times; all runs passed consistently.
+
+---
+
+If you'd like, I can:
+- Run the full pytest suite in an environment where `pytest` is installed (CI or local with `pip install -r requirements.txt`), or
+- Add additional unit tests covering edge cases (e.g., concurrent updates / multiple flags) to further harden the code.
+
+Would you like me to add extra tests or prepare a PR-ready commit message and changelog?
+
+Made changes.
